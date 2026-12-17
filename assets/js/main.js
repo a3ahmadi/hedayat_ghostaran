@@ -73,3 +73,69 @@ nav.querySelectorAll("a").forEach((link) => {
 });
 
 window.matchMedia("(min-width: 761px)").addEventListener("change", () => setNav(false));
+
+// Manual navigation keeps the photographs still while a visitor reads.
+const hero = document.querySelector(".hero");
+const slides = [...document.querySelectorAll(".hero-slide")];
+const dots = [...document.querySelectorAll("[data-slide]")];
+let currentSlide = 0;
+
+function showSlide(index) {
+  currentSlide = (index + slides.length) % slides.length;
+  slides.forEach((slide, i) => {
+    const active = i === currentSlide;
+    slide.classList.toggle("is-active", active);
+    slide.inert = !active;
+    slide.setAttribute("aria-hidden", String(!active));
+    if (active) dots[i].setAttribute("aria-current", "true");
+    else dots[i].removeAttribute("aria-current");
+  });
+  document.querySelector("#slide-status").textContent = `اسلاید ${currentSlide + 1} از ${slides.length}`;
+}
+
+document.querySelectorAll("[data-step]").forEach(button => {
+  button.addEventListener("click", () => showSlide(currentSlide + Number(button.dataset.step)));
+});
+dots.forEach(dot => dot.addEventListener("click", () => showSlide(Number(dot.dataset.slide))));
+hero.addEventListener("keydown", event => {
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    showSlide(currentSlide + (event.key === "ArrowLeft" ? 1 : -1));
+  }
+});
+let touchStart = null;
+hero.addEventListener("touchstart", event => {
+  touchStart = event.touches.length === 1 ? {x:event.touches[0].clientX, y:event.touches[0].clientY} : null;
+}, {passive:true});
+hero.addEventListener("touchend", event => {
+  if (!touchStart) return;
+  const dx = event.changedTouches[0].clientX - touchStart.x;
+  const dy = event.changedTouches[0].clientY - touchStart.y;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+    showSlide(currentSlide + (dx > 0 ? 1 : -1));
+  }
+  touchStart = null;
+}, {passive:true});
+hero.addEventListener("touchcancel", () => { touchStart = null; }, {passive:true});
+
+// Expose existing service copy when following any of the eight menu anchors.
+function revealService() {
+  const id = location.hash.slice(1);
+  if (!/^service-[1-8]$/.test(id)) return;
+  const details = document.getElementById(id)?.querySelector("details");
+  if (details) details.open = true;
+}
+window.addEventListener("hashchange", revealService);
+revealService();
+
+const sectionLinks = [...nav.querySelectorAll('a[href^="#"]')];
+const navObserver = new IntersectionObserver(entries => {
+  const visible = entries.filter(entry => entry.isIntersecting).sort((a,b) => b.intersectionRatio-a.intersectionRatio)[0];
+  if (!visible) return;
+  sectionLinks.forEach(link => {
+    if (link.hash === `#${visible.target.id}`) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  });
+  servicesToggle.classList.toggle("is-current", visible.target.id === "services");
+}, {rootMargin:"-20% 0px -45% 0px", threshold:0});
+["home", "services", "projects", "about", "contact"].forEach(id => navObserver.observe(document.getElementById(id)));
