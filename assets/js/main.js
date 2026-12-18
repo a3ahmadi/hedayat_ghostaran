@@ -26,6 +26,15 @@ servicesToggle.addEventListener("click", () => {
   setServices(servicesToggle.getAttribute("aria-expanded") !== "true");
 });
 
+// Hover opens the desktop submenu; touch and keyboard controls stay available.
+const servicesHover = window.matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine)");
+servicesMenu.addEventListener("pointerenter", (event) => {
+  if (servicesHover.matches && event.pointerType !== "touch") setServices(true);
+});
+servicesMenu.addEventListener("pointerleave", (event) => {
+  if (servicesHover.matches && event.pointerType !== "touch" && !servicesMenu.contains(document.activeElement)) setServices(false);
+});
+
 servicesToggle.addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown") {
     event.preventDefault();
