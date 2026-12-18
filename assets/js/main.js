@@ -74,7 +74,7 @@ nav.querySelectorAll("a").forEach((link) => {
 
 window.matchMedia("(min-width: 761px)").addEventListener("change", () => setNav(false));
 
-// Manual navigation keeps the photographs still while a visitor reads.
+if (document.querySelector(".hero")) {
 const hero = document.querySelector(".hero");
 const slides = [...document.querySelectorAll(".hero-slide")];
 const dots = [...document.querySelectorAll("[data-slide]")];
@@ -117,6 +117,9 @@ hero.addEventListener("touchend", event => {
   touchStart = null;
 }, {passive:true});
 hero.addEventListener("touchcancel", () => { touchStart = null; }, {passive:true});
+setupAutoplay(hero, document.querySelector('[data-carousel="hero"]'), () => showSlide(currentSlide + 1));
+
+}
 
 // Expose existing service copy when following any of the eight menu anchors.
 function revealService() {
@@ -138,4 +141,69 @@ const navObserver = new IntersectionObserver(entries => {
   });
   servicesToggle.classList.toggle("is-current", visible.target.id === "services");
 }, {rootMargin:"-20% 0px -45% 0px", threshold:0});
-["home", "services", "projects", "about", "contact"].forEach(id => navObserver.observe(document.getElementById(id)));
+["home", "services", "projects", "about", "contact"].forEach(id => document.getElementById(id) && navObserver.observe(document.getElementById(id)));
+
+// Timers pause while reading, interacting, or viewing another browser tab.
+function setupAutoplay(region, button, advance) {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let paused = reduced.matches;
+  let hovered = false;
+  let timer;
+  function update() {
+    clearInterval(timer);
+    button.setAttribute("aria-pressed", String(paused));
+    button.textContent = paused ? "پخش خودکار" : "توقف چرخش";
+    if (!paused && !hovered && !document.hidden && !region.contains(document.activeElement)) timer = setInterval(advance, 2000);
+  }
+  button.addEventListener("click", () => { paused = !paused; update(); });
+  region.addEventListener("mouseenter", () => { hovered = true; update(); });
+  region.addEventListener("mouseleave", () => { hovered = false; update(); });
+  region.addEventListener("focusin", update);
+  region.addEventListener("focusout", () => setTimeout(update, 0));
+  document.addEventListener("visibilitychange", update);
+  reduced.addEventListener("change", () => { paused = reduced.matches; update(); });
+  update();
+}
+const news = document.querySelector(".news-carousel");
+if (news) {
+  const track = news.querySelector(".news-track");
+  const cards = [...news.querySelectorAll(".news-card")];
+  let index = 0;
+  function renderNews(step = 0) {
+    const visible = Math.max(1, Math.round((news.clientWidth + 24) / (cards[0].getBoundingClientRect().width + 24)));
+    const count = cards.length - visible + 1;
+    index = (index + step + count) % count;
+    track.style.transform = `translateX(${index * (cards[0].getBoundingClientRect().width + 24)}px)`;
+    cards.forEach((card, i) => { card.inert = i < index || i >= index + visible; card.setAttribute("aria-hidden", String(card.inert)); });
+    news.querySelector(".news-count").textContent = `${index + 1} / ${count}`;
+  }
+  news.querySelectorAll("[data-news-step]").forEach(button => button.addEventListener("click", () => renderNews(Number(button.dataset.newsStep))));
+  window.addEventListener("resize", () => renderNews());
+  setupAutoplay(news, news.querySelector(".autoplay-toggle"), () => renderNews(1));
+  renderNews();
+}
+document.querySelectorAll(".faq-item button").forEach(button => {
+  button.addEventListener("click", () => {
+    const open = button.getAttribute("aria-expanded") !== "true";
+    document.querySelectorAll(".faq-item").forEach(item => {
+      const active = open && item.contains(button);
+      item.classList.toggle("is-open", active);
+      item.querySelector("button").setAttribute("aria-expanded", String(active));
+      item.querySelector(".faq-answer").inert = !active;
+    });
+  });
+});
+const header = document.querySelector(".site-header");
+let lastScroll = window.scrollY;
+window.addEventListener("scroll", () => {
+  const next = Math.max(0, window.scrollY);
+  if (Math.abs(next - lastScroll) < 6) return;
+  const menuOpen = nav.classList.contains("is-open") || !submenu.hidden;
+  header.classList.toggle("is-hidden", next > lastScroll && next > header.offsetHeight && !menuOpen);
+  lastScroll = next;
+}, {passive:true});
+header.addEventListener("focusin", () => header.classList.remove("is-hidden"));
+const reveal = new IntersectionObserver(entries => {
+  entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add("is-visible"); reveal.unobserve(entry.target); } });
+}, {threshold:0.08});
+document.querySelectorAll(".section-heading,.photo-service,.advantage,.photo-project,.know-grid,.client-logos,.faq-grid").forEach(el => { el.classList.add("reveal-ready"); reveal.observe(el); });
